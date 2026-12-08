@@ -1,0 +1,10 @@
+
+target/
+dbt_packages/
+logs/
+.env
+*.csv
+.venv/
+*.duckdb
+logs/
+.user.yml
