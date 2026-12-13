@@ -49,6 +49,7 @@ Arquitetura em três camadas, com dbt e DuckDB:
 
 - Regra antiga do banco (transferências acima de 200.000): pegou 16 das 8.213 fraudes.
 - Minhas regras (alto + médio): pegaram 687 fraudes, com 289 transações normais marcadas por engano.
+- As 16 transações de valor zero, marcadas como fraude na base original, foram excluídas da análise por não movimentarem dinheiro. Por isso, o total de fraudes considerado é 8.197, e não 8.213.
 
 ### Limitação: as fraudes que as regras não pegam
 
