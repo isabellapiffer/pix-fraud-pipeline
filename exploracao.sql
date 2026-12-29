@@ -174,8 +174,6 @@ ORDER BY times_appeared;
 
 
 
--- PRÓXIMO: etapa 3 - testar cada regra (quantas fraudes pega, quantas normais marca por engano)
-
 -- Pergunta: entre as transações TRANSFER e CASH_OUT, quantas são fraude e quantas são normais?
 SELECT isFraud, COUNT (*)
 FROM 'PS_20174392719_1491204439457_log.csv'
@@ -206,7 +204,6 @@ GROUP BY isFraud;
 -- Opção A (3h a 6h): 8309 transações, 15,93% fraude e 84,07% normal
 -- Opção B (2h a 7h): 26315 transações, 7,69% fraude e 92,31% normal
 -- A opção A erra menos, mas pega menos fraudes (1324) que a B (2024)
--- Escolha: decidir depois de testar as regras juntas (tipo + horário + valor)
 
 
 --Pergunta: entre as transações acima de 1.000.000, quantas são fraude e quantas são normais?
