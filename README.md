@@ -83,6 +83,14 @@ O modelo identificou mais que o dobro de fraudes em comparação com minhas regr
 
 *Recall representa a proporção de fraudes identificadas entre todas as fraudes existentes. Precision representa a proporção de fraudes reais entre as transações sinalizadas.*
 
+## Dashboard
+
+Feito no Power BI. [Ver em PDF](dashboard/dashboard-pix.pdf).
+
+![Dashboard, página 1: resultado das regras](dashboard/page1.png)
+
+![Dashboard, página 2: comparação com a árvore de decisão](dashboard/page2.png)
+
 ## Testes de qualidade
 
 Foram implementados 10 testes com `dbt test`, incluindo:
