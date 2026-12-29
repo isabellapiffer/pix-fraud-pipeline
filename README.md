@@ -122,8 +122,3 @@ python train_model.py
 ## Tecnologias
 
 SQL · DuckDB · dbt · Python · pandas · scikit-learn
-
-## Próximos passos
-
-- Refazer a exploração utilizando pandas.
-- Automatizar a execução do pipeline e dos testes com Airflow.
