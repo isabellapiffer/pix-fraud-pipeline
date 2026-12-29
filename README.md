@@ -1,98 +1,129 @@
-# Detecção de golpes no Pix: pipeline de dados
+# Detecção de fraudes em transações financeiras com SQL e Machine Learning
 
-Pipeline que analisa 6,3 milhões de transações de um banco fictício e classifica cada uma em risco alto, médio ou baixo de golpe, a partir de padrões encontrados nos próprios dados.
+Pipeline de dados que analisa 6,3 milhões de transações de um banco fictício, identifica padrões de fraude e classifica as operações em risco alto, médio ou baixo. Ao final, uma árvore de decisão é treinada e comparada com as regras definidas na análise.
+
+**Resultado:** nos dias de teste (21 a 31), a regra original da base identificou 0,4% das fraudes, minhas regras em SQL 8% e a árvore de decisão 20%. Das transações que a árvore sinalizou, 92% eram de fato fraude.
 
 ## Problema
 
-Golpes por transferência causam prejuízo direto para clientes e bancos. Encontrar padrões de golpe permite bloquear ou revisar uma transação suspeita antes que o dinheiro saia da conta.
+Em transferências instantâneas, o dinheiro sai em segundos. O desafio é sinalizar as transações suspeitas antes disso, sem acusar muitas normais por engano.
 
 ## Dados
 
-- Fonte: [PaySim, no Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1). São dados fictícios, gerados por um simulador a partir de transações reais de um serviço de dinheiro pelo celular. Dados reais de banco são privados e difíceis de conseguir.
-- O PaySim não é Pix, mas simula o mesmo tipo de operação: transferências instantâneas pelo celular.
-- 6.362.620 transações em 30 dias (744 horas).
-- Limitações:
-  - As colunas de saldo não são confiáveis nas fraudes, segundo o aviso do próprio dataset.
-  - Os clientes quase não se repetem, então não dá para analisar o histórico de cada um.
+- **Fonte:** [PaySim (Kaggle)](https://www.kaggle.com/datasets/ealaxi/paysim1).
+- Dados fictícios gerados por um simulador de transações de dinheiro pelo celular. Não são dados de Pix, mas representam operações semelhantes a transferências instantâneas.
+- **Volume:** 6.362.620 transações em 744 passos horários (31 dias).
 
-## Exploração: o que os dados mostraram
+**Limitações identificadas:**
+- As colunas de saldo apresentam inconsistências nas fraudes, conforme aviso da própria fonte.
+- Os clientes quase não se repetem, impossibilitando análises consistentes de histórico.
 
-1. **A fraude só acontece em dois tipos de transação.** Das 8.213 fraudes, 4.097 são TRANSFER e 4.116 são CASH_OUT. Os outros três tipos (CASH_IN, DEBIT e PAYMENT) não têm nenhuma fraude.
-2. **A madrugada tem a maior proporção de fraude.** A quantidade de fraudes é parecida em todas as horas (de 274 a 375), mas de madrugada quase ninguém faz transação. Por isso, a proporção sobe: às 5h, 22,3% das transações são fraude; às 4h, 22,1%; às 19h, só 0,05%.
-   - Limitação: no simulador, os golpistas agem no mesmo ritmo a qualquer hora. Não dá para saber se isso vale para golpes reais.
-3. **Fraudes têm valores maiores.** A média das fraudes é 1.467.967, cerca de 8 vezes a média das transações normais (178.197).
-4. **Clientes e contas que recebem quase não se repetem.** Nenhuma vítima sofreu mais de uma fraude, e só 44 contas receberam duas fraudes. Por isso não dá para criar regras pelo histórico do cliente nem identificar contas laranja.
+## Exploração dos dados
 
-### Regras definidas a partir disso
+A análise revelou quatro padrões principais:
 
-- Tipo: TRANSFER ou CASH_OUT.
-- Valor: acima de 1.000.000.
-- Horário: das 3h às 6h (risco alto) ou às 2h e 7h (risco médio).
+1. **Tipo de transação:** todas as 8.213 fraudes ocorreram em TRANSFER ou CASH_OUT.
+2. **Horário:** a proporção de fraudes é maior durante a madrugada. Às 5h, por exemplo, chega a 22,3%, contra 0,05% às 19h. Esse padrão pode ser uma característica do simulador, não necessariamente de fraudes reais.
+3. **Valor:** a média das transações fraudulentas é aproximadamente 8 vezes maior que a das normais.
+4. **Histórico:** as contas de origem e destino quase não se repetem, limitando a identificação de padrões pelo histórico dos clientes.
 
-## Pipeline
+A hora foi calculada com `step % 24`. Como o PaySim não informa o horário de início da simulação, esse valor representa a posição no ciclo de 24 horas, não necessariamente a hora real do relógio.
 
-Arquitetura em três camadas, com dbt e DuckDB:
+## Pipeline de dados
 
-| Camada | O que faz                                                                                                     | Linhas    |
-| ------ | ------------------------------------------------------------------------------------------------------------- | --------- |
-| Bronze | Carrega o CSV sem alterações                                                                                  | 6.362.620 |
-| Silver | Remove as 4 colunas de saldo e 16 transações de valor 0 (não movimentam dinheiro; provável erro do simulador) | 6.362.604 |
-| Gold   | Cria a coluna `risk_level` (alto, medio, baixo)                                                               | 6.362.604 |
+Arquitetura em três camadas, utilizando dbt e DuckDB:
 
-## Resultados
+| Camada | Transformação | Registros |
+|---|---|---:|
+| Bronze | Carregamento dos dados originais | 6.362.620 |
+| Silver | Remoção das colunas de saldo e de 16 fraudes com valor zero, que não movem dinheiro (restam 8.197 fraudes) | 6.362.604 |
+| Gold | Classificação das transações em risco alto, médio ou baixo | 6.362.604 |
 
-| risk_level | Fraudes | Normais   | % de fraude |
-| ---------- | ------- | --------- | ----------- |
-| alto       | 454     | 80        | 85,02%      |
-| medio      | 233     | 209       | 52,71%      |
-| baixo      | 7.510   | 6.354.118 | 0,12%       |
+### Regras de classificação
 
-- Regra antiga do banco (transferências acima de 200.000): pegou 16 das 8.213 fraudes.
-- Minhas regras (alto + médio): pegaram 687 fraudes, com 289 transações normais marcadas por engano.
-- As 16 transações de valor zero, marcadas como fraude na base original, foram excluídas da análise por não movimentarem dinheiro. Por isso, o total de fraudes considerado é 8.197, e não 8.213.
+Definidas a partir dos padrões identificados na exploração:
 
-### Limitação: as fraudes que as regras não pegam
+- **Alto:** TRANSFER ou CASH_OUT, valor acima de 1 milhão e horário entre 3h e 6h.
+- **Médio:** mesmos tipos e valor, nos horários 2h e 7h.
+- **Baixo:** demais transações.
 
-As regras pegam 687 das 8.197 fraudes (8%). As outras 7.510 ficam com risco baixo:
+### Resultados das regras
 
-- 2.019 tinham valor acima de 1 milhão, mas não aconteceram de madrugada;
-- 5.491 tinham valor de até 1 milhão.
+| Risco | Fraudes | Normais | Proporção de fraude |
+|---|---:|---:|---:|
+| Alto | 454 | 80 | 85,02% |
+| Médio | 233 | 209 | 52,71% |
+| Baixo | 7.510 | 6.354.118 | 0,12% |
 
-Testei um nível para valores acima de 1 milhão em qualquer horário, mas ele marcaria cerca de 63 transações normais para cada fraude, então ficou de fora.
+As regras identificaram 687 das 8.197 fraudes consideradas, com 289 alarmes falsos. A regra original do simulador (`isFlaggedFraud`) identificou apenas 16.
 
-## Testes
+**Fraudes não identificadas:** das 7.510 que ficaram com risco baixo, 2.019 tinham valor acima de 1 milhão, mas ocorreram fora dos horários definidos. As outras 5.491 tinham valor de até 1 milhão. Ampliar a regra para qualquer horário aumentaria muito os alarmes falsos: aproximadamente 63 transações normais para cada fraude identificada.
 
-10 testes de qualidade, rodados com `dbt test`:
+## Machine Learning
 
-- nenhuma coluna obrigatória vazia;
-- `type` só com os 5 tipos do PaySim;
-- `isFraud` só com 0 ou 1;
-- `risk_level` só com alto, medio ou baixo;
-- nenhuma transação de valor 0 depois da limpeza;
-- `step` entre 1 e 744, ou seja, nenhuma transação fora das horas da simulação.
+Após a criação das regras, treinei uma árvore de decisão com Python, pandas e scikit-learn para avaliar se o modelo conseguiria identificar mais fraudes utilizando as mesmas informações.
 
-## Como rodar
+- **Dados:** TRANSFER e CASH_OUT da camada Silver.
+- **Variáveis:** tipo de transação, valor e hora.
+- **Saldo:** as quatro colunas foram excluídas devido às inconsistências documentadas na fonte dos dados.
+- **Divisão temporal:** treino nos dias 1 a 20 e teste nos dias 21 a 31.
+- **Profundidade:** comparei `max_depth` 3 e 5 em uma validação temporal (dias 1 a 15 para treino e 16 a 20 para validação). Os resultados foram próximos, e escolhi profundidade 5.
+
+### Resultados no conjunto de teste
+
+| Abordagem | Fraudes identificadas | Alarmes falsos | Recall | Precision |
+|---|---:|---:|---:|---:|
+| Árvore de decisão | 569 | 48 | 19,9% | 92,2% |
+| Minhas regras | 238 | 46 | 8,3% | 83,8% |
+| Regra original | 10 | 0 | 0,4% | 100% |
+
+O modelo identificou mais que o dobro de fraudes em comparação com minhas regras, mantendo precision de 92,2%. Apesar da melhora, ainda deixou passar aproximadamente 80% das fraudes.
+
+**Limitações:** os dados são simulados, o período final apresenta poucas transações normais e as regras foram definidas com base na exploração do mês inteiro, incluindo o período de teste.
+
+*Recall representa a proporção de fraudes identificadas entre todas as fraudes existentes. Precision representa a proporção de fraudes reais entre as transações sinalizadas.*
+
+## Testes de qualidade
+
+Foram implementados 10 testes com `dbt test`, incluindo:
+
+- Verificação de valores nulos em colunas obrigatórias.
+- Validação dos tipos de transação e dos valores de `isFraud` e `risk_level`.
+- Verificação da ausência de transações com valor zero após a limpeza.
+- Validação do intervalo de `step` (1 a 744).
+
+## Como executar
 
 1. Clone o repositório.
-2. Baixe o CSV do [PaySim no Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1) e coloque na pasta principal do projeto.
-3. Crie e ative o ambiente virtual e instale o dbt:
-   ```
-   python -m venv .venv
-   .venv\Scripts\Activate.ps1
-   pip install dbt-duckdb
-   ```
-4. Rode o pipeline e os testes:
-   ```
-   cd pix_fraud
-   dbt run
-   dbt test
-   ```
+2. Baixe o CSV do [PaySim no Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1) e coloque-o na pasta principal.
+3. Crie o ambiente virtual e instale as dependências:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install dbt-duckdb pandas scikit-learn
+```
+
+4. Execute o pipeline e os testes:
+
+```powershell
+cd pix_fraud
+dbt run
+dbt test
+```
+
+5. Volte à pasta principal e treine o modelo:
+
+```powershell
+cd ..
+python train_model.py
+```
 
 ## Tecnologias
 
-SQL, DuckDB, dbt, Python.
+SQL · DuckDB · dbt · Python · pandas · scikit-learn
 
 ## Próximos passos
 
-- Refazer a exploração com pandas.
-- Agendar o pipeline com Airflow, para rodar e testar automaticamente.
+- Refazer a exploração utilizando pandas.
+- Automatizar a execução do pipeline e dos testes com Airflow.
