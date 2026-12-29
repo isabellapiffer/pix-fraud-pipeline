@@ -30,7 +30,7 @@ ORDER BY times_appeared;
 SELECT COUNT(*)
 FROM 'PS_20174392719_1491204439457_log.csv'
 WHERE amount > newbalanceDest - oldbalanceDest;
--- Resposta: cerca de 6,36 milhões (quase todas)
+-- Resposta: 4.512.858 (cerca de 71% das transações)
 -- Conclusão: as colunas de saldo não são confiáveis (o aviso do Kaggle confirma)
 
 

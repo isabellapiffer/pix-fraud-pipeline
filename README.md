@@ -12,7 +12,7 @@ Em transferências instantâneas, o dinheiro sai em segundos. O desafio é sinal
 
 - **Fonte:** [PaySim (Kaggle)](https://www.kaggle.com/datasets/ealaxi/paysim1).
 - Dados fictícios gerados por um simulador de transações de dinheiro pelo celular. Não são dados de Pix, mas representam operações semelhantes a transferências instantâneas.
-- **Volume:** 6.362.620 transações em 744 passos horários (31 dias).
+- **Volume:** 6.362.620 transações em 743 passos horários (31 dias).
 
 **Limitações identificadas:**
 - As colunas de saldo apresentam inconsistências nas fraudes, conforme aviso da própria fonte.
@@ -83,13 +83,32 @@ O modelo identificou mais que o dobro de fraudes em comparação com minhas regr
 
 *Recall representa a proporção de fraudes identificadas entre todas as fraudes existentes. Precision representa a proporção de fraudes reais entre as transações sinalizadas.*
 
+## O que a árvore aprendeu
+
+Versão resumida: mostra o caminho principal, não a árvore inteira.
+
+```mermaid
+flowchart TD
+    A{"Hora simulada entre 2h e 7h?"}
+    A -->|sim| B{"Valor acima de 754 mil?"}
+    A -->|não| C["Na maioria, normal. Marca alguns casos de valor alto, principalmente saques"]
+    B -->|não| D["Normal"]
+    B -->|sim| E{"Tipo da transação?"}
+    E -->|saque| F["FRAUDE"]
+    E -->|transferência| G{"Até as 6h?"}
+    G -->|sim| H["FRAUDE"]
+    G -->|não| I["Normal"]
+```
+
+A árvore chegou sozinha a um padrão parecido com o das regras (madrugada e valor alto), mas com um corte de valor menor: 754 mil, em vez de 1 milhão. A saída completa aparece ao rodar `train_model.py`.
+
 ## Dashboard
 
 Feito no Power BI. [Ver em PDF](dashboard/dashboard-pix.pdf).
 
-![Dashboard, página 1: resultado das regras](dashboard/page1.png)
+![Dashboard: totais, fraude por hora e nível de risco](dashboard/page1.png)
 
-![Dashboard, página 2: comparação com a árvore de decisão](dashboard/page2.png)
+![Dashboard: comparação das regras com a árvore de decisão](dashboard/page2.png)
 
 ## Testes de qualidade
 
